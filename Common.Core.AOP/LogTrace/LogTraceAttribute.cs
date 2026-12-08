@@ -1,4 +1,5 @@
 ﻿using ArxOne.MrAdvice.Advice;
+using Elastic.Apm;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog;
 using System;
@@ -37,16 +38,18 @@ namespace Common.Core.AOP.LogTrace
 
             var logger = serviceProvider?.GetRequiredService<ILogger>();
 
-            logger?.Information($"Trace Id: {{TraceId}}, Executing {{MetricExecutionTarget}}", requestContext?.TraceId, context.Target);
+            var apmTransaction = Agent.Tracer.CurrentTransaction;
+
+            logger?.Information($"Trace Id: {{TraceId}}, Transaction Id: {{APMTransactionId}} Executing {{MetricExecutionTarget}}", requestContext?.TraceId, apmTransaction?.Id, context.Target);
 
             try
             {
                 await context.ProceedAsync().ConfigureAwait(false);
-                logger?.Information($"Trace Id: {{TraceId}}, Executed successfully {{MetricExecutionTargetSuccess}} in {{MetricExecutionTimeInMs}} ms.", requestContext?.TraceId, context.Target, stopWatch.ElapsedMilliseconds);
+                logger?.Information($"Trace Id: {{TraceId}}, Transaction Id: {{APMTransactionId}} Executed successfully {{MetricExecutionTargetSuccess}} in {{MetricExecutionTimeInMs}} ms.", requestContext?.TraceId, apmTransaction?.Id, context.Target, stopWatch.ElapsedMilliseconds);
             }
             catch (Exception ex)
             {
-                logger?.Error(ex, $"Trace Id: {{TraceId}}, Executed fail {{MetricExecutionTargetFailure}}.", requestContext?.TraceId, context.Target);
+                logger?.Error(ex, $"Trace Id: {{TraceId}}, Transaction Id: {{APMTransactionId}} Executed fail {{MetricExecutionTargetFailure}}.", requestContext?.TraceId, apmTransaction?.Id, context.Target);
 
                 if (ReturnType is null)
                 {

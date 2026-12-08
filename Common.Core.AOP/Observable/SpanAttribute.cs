@@ -1,10 +1,7 @@
 ﻿using ArxOne.MrAdvice.Advice;
 using Elastic.Apm;
 using Elastic.Apm.Api;
-using Microsoft.Extensions.DependencyInjection;
-using Serilog;
 using System;
-using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -41,7 +38,14 @@ namespace Common.Core.AOP.LogTrace
 
             await parent.CaptureSpan(_actionName, ApiConstants.TypeApp, async span =>
             {
-                await context.ProceedAsync().ConfigureAwait(false);
+                try
+                {
+                    await context.ProceedAsync().ConfigureAwait(false);
+                }
+                catch(Exception ex)
+                {
+                    span.CaptureException(ex);
+                }
             });
         }
     }
