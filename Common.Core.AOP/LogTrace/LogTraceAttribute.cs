@@ -36,7 +36,7 @@ namespace Common.Core.AOP.LogTrace
 
             var requestContext = serviceProvider?.GetRequiredService<IRequestContext>();
 
-            var exceptionResponseFactory = serviceProvider?.GetRequiredService<IExceptionResponseFactory>();
+            var exceptionResponseFactory = serviceProvider?.GetService<IExceptionResponseFactory>();
 
             var logger = serviceProvider?.GetRequiredService<ILogger>();
 
