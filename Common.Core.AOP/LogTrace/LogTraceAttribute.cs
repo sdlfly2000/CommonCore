@@ -34,22 +34,30 @@ namespace Common.Core.AOP.LogTrace
 
             var serviceProvider = context.GetMemberServiceProvider();
 
-            var requestContext = serviceProvider?.GetRequiredService<IRequestContext>();
+            var requestContext = serviceProvider?.GetService<IRequestContext>();
 
             var exceptionResponseFactory = serviceProvider?.GetService<IExceptionResponseFactory>();
 
-            var logger = serviceProvider?.GetRequiredService<ILogger>();
+            var logger = serviceProvider?.GetService<ILogger>();
 
             var apmTransaction = Agent.Tracer.CurrentTransaction;
+
+            var metricExecutionTarget = string.Concat(context.TargetType.Name, ".", context.TargetName);
 
             try
             {
                 await context.ProceedAsync().ConfigureAwait(false);
-                logger?.Information($"Executed successfully {{MetricExecutionTargetSuccess}}, Trace Id: {{TraceId}}, Transaction Id: {{APMTransactionId}}.", context.TargetName, requestContext?.TraceId, apmTransaction?.Id);
+                logger?.Information($"Executed successfully {{MetricExecutionTargetSuccess}}, Trace Id: {{TraceId}}, Transaction Id: {{APMTransactionId}}.", 
+                    metricExecutionTarget, 
+                    requestContext?.TraceId, 
+                    apmTransaction?.Id);
             }
             catch (Exception ex)
             {
-                logger?.Error(ex, $"Executed fail {{MetricExecutionTargetFailure}}, Trace Id: {{TraceId}}, Transaction Id: {{APMTransactionId}} .", context.TargetName, requestContext?.TraceId, apmTransaction?.Id);
+                logger?.Error(ex, $"Executed fail {{MetricExecutionTargetFailure}}, Trace Id: {{TraceId}}, Transaction Id: {{APMTransactionId}} .", 
+                    metricExecutionTarget, 
+                    requestContext?.TraceId, 
+                    apmTransaction?.Id);
 
                 if (ReturnType is null)
                 {
