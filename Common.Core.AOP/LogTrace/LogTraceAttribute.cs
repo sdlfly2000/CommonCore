@@ -17,12 +17,10 @@ namespace Common.Core.AOP.LogTrace
     public class LogTraceAttribute : Attribute, IMethodAsyncAdvice
     {
         public Type ReturnType { get; set; }
-        public Func<Type, string, Exception, object?>? ResponseFailedFactory { get; set; }
 
-        public LogTraceAttribute(Type returnType, Func<Type, string, Exception, object?>? responseFailedFactory = null)
+        public LogTraceAttribute(Type returnType)
         {
             ReturnType = returnType;
-            ResponseFailedFactory = responseFailedFactory;
         }
 
         /// <summary>
@@ -37,6 +35,8 @@ namespace Common.Core.AOP.LogTrace
             var serviceProvider = context.GetMemberServiceProvider();
 
             var requestContext = serviceProvider?.GetRequiredService<IRequestContext>();
+
+            var exceptionResponseFactory = serviceProvider?.GetRequiredService<IExceptionResponseFactory>();
 
             var logger = serviceProvider?.GetRequiredService<ILogger>();
 
@@ -54,14 +54,15 @@ namespace Common.Core.AOP.LogTrace
                 if (ReturnType is null)
                 {
                     throw;
-                }
+                }        
 
-                var response = ResponseFailedFactory?.Invoke(ReturnType, requestContext?.TraceId ?? string.Empty, ex) 
-                               ?? Activator.CreateInstance(
-                                    ReturnType, 
-                                    requestContext?.TraceId ?? string.Empty,
-                                    false, 
-                                    ex.Message);
+                var response = exceptionResponseFactory != null
+                                ? exceptionResponseFactory.CreateExceptionResponse(ReturnType, requestContext?.TraceId ?? string.Empty, ex)
+                                : Activator.CreateInstance(
+                                                ReturnType,
+                                                requestContext?.TraceId ?? string.Empty,
+                                                false,
+                                                ex.Message);
                 context.ReturnValue = Task.FromResult(response);
             }
             finally
