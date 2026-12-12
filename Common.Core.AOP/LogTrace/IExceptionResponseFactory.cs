@@ -1,9 +1,10 @@
 ﻿using System;
+using System.Threading.Tasks;
 
 namespace Common.Core.AOP.LogTrace
 {
     public interface IExceptionResponseFactory
     {
-        object? CreateExceptionResponse(Type returnType, string traceId, Exception exception);
+        Task<object?> CreateExceptionResponse(Type returnType, string traceId, Exception exception);
     }
 }

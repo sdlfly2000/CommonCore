@@ -65,7 +65,7 @@ namespace Common.Core.AOP.LogTrace
                 }        
 
                 var response = exceptionResponseFactory != null
-                                ? exceptionResponseFactory.CreateExceptionResponse(ReturnType, requestContext?.TraceId ?? string.Empty, ex)
+                                ? await exceptionResponseFactory.CreateExceptionResponse(ReturnType, requestContext?.TraceId ?? string.Empty, ex).ConfigureAwait(false)
                                 : Activator.CreateInstance(
                                                 ReturnType,
                                                 requestContext?.TraceId ?? string.Empty,
