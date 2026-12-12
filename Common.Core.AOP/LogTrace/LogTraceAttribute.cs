@@ -17,10 +17,12 @@ namespace Common.Core.AOP.LogTrace
     public class LogTraceAttribute : Attribute, IMethodAsyncAdvice
     {
         public Type ReturnType { get; set; }
+        public Func<Type, string, Exception, object?>? ResponseFailedFactory { get; set; }
 
-        public LogTraceAttribute(Type returnType)
+        public LogTraceAttribute(Type returnType, Func<Type, string, Exception, object?>? responseFailedFactory = null)
         {
             ReturnType = returnType;
+            ResponseFailedFactory = responseFailedFactory;
         }
 
         /// <summary>
@@ -40,27 +42,26 @@ namespace Common.Core.AOP.LogTrace
 
             var apmTransaction = Agent.Tracer.CurrentTransaction;
 
-            logger?.Information($"Trace Id: {{TraceId}}, Transaction Id: {{APMTransactionId}} Executing {{MetricExecutionTarget}}", requestContext?.TraceId, apmTransaction?.Id, context.Target);
-
             try
             {
                 await context.ProceedAsync().ConfigureAwait(false);
-                logger?.Information($"Trace Id: {{TraceId}}, Transaction Id: {{APMTransactionId}} Executed successfully {{MetricExecutionTargetSuccess}} in {{MetricExecutionTimeInMs}} ms.", requestContext?.TraceId, apmTransaction?.Id, context.Target, stopWatch.ElapsedMilliseconds);
+                logger?.Information($"Executed successfully {{MetricExecutionTargetSuccess}}, Trace Id: {{TraceId}}, Transaction Id: {{APMTransactionId}}.", context.TargetName, requestContext?.TraceId, apmTransaction?.Id);
             }
             catch (Exception ex)
             {
-                logger?.Error(ex, $"Trace Id: {{TraceId}}, Transaction Id: {{APMTransactionId}} Executed fail {{MetricExecutionTargetFailure}}.", requestContext?.TraceId, apmTransaction?.Id, context.Target);
+                logger?.Error(ex, $"Executed fail {{MetricExecutionTargetFailure}}, Trace Id: {{TraceId}}, Transaction Id: {{APMTransactionId}} .", context.TargetName, requestContext?.TraceId, apmTransaction?.Id);
 
                 if (ReturnType is null)
                 {
                     throw;
                 }
 
-                var response = Activator.CreateInstance(ReturnType, 
-                            requestContext?.TraceId != null
-                                ? Guid.Parse(requestContext.TraceId)
-                                : Guid.Empty,
-                            false, ex.Message);
+                var response = ResponseFailedFactory?.Invoke(ReturnType, requestContext?.TraceId ?? string.Empty, ex) 
+                               ?? Activator.CreateInstance(
+                                    ReturnType, 
+                                    requestContext?.TraceId ?? string.Empty,
+                                    false, 
+                                    ex.Message);
                 context.ReturnValue = Task.FromResult(response);
             }
             finally
